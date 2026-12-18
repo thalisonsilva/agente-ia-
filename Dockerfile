@@ -14,7 +14,9 @@ ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
-COPY empresa.md ./
-# Os protocolos ficam em /app/data (monte um Volume da Railway nesse caminho)
+COPY empresa.md cliente.json ./
+# Configurações de outros clientes (uma pasta por cliente; escolha com ARQUIVO_CLIENTE e ARQUIVO_EMPRESA)
+COPY clientes ./clientes
+# Os protocolos e o consumo da IA ficam em /app/data (monte um Volume da Railway nesse caminho)
 RUN mkdir -p /app/data
 CMD ["node", "dist/index.js"]

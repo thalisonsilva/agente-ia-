@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { DEPARTAMENTOS } from "./departments.js";
+import type { Departamento } from "./departments.js";
 
 /** Operações de envio usadas pelo fluxo. Uma interface para facilitar testes. */
 export interface WhatsAppSender {
@@ -29,8 +29,17 @@ interface ConfigWhatsApp {
   templateIdioma: string;
 }
 
+/** Como o menu aparece: nome da empresa no cabeçalho e a lista de departamentos. */
+interface MenuEmpresa {
+  nome: string;
+  departamentos: readonly Departamento[];
+}
+
 export class WhatsAppCloudApi implements WhatsAppSender {
-  constructor(private readonly cfg: ConfigWhatsApp) {}
+  constructor(
+    private readonly cfg: ConfigWhatsApp,
+    private readonly menu: MenuEmpresa,
+  ) {}
 
   private async enviar(corpo: Record<string, unknown>): Promise<void> {
     const url = `https://graph.facebook.com/${this.cfg.graphVersion}/${this.cfg.phoneNumberId}/messages`;
@@ -67,7 +76,7 @@ export class WhatsAppCloudApi implements WhatsAppSender {
       type: "interactive",
       interactive: {
         type: "list",
-        header: { type: "text", text: "Eightvision" },
+        header: { type: "text", text: this.menu.nome.slice(0, 60) },
         body: { text: textoCorpo },
         footer: { text: "Ou digite o número da opção" },
         action: {
@@ -75,7 +84,7 @@ export class WhatsAppCloudApi implements WhatsAppSender {
           sections: [
             {
               title: "Departamentos",
-              rows: DEPARTAMENTOS.map((d) => ({
+              rows: this.menu.departamentos.map((d) => ({
                 id: `dep:${d.id}`,
                 title: `${d.opcao}. ${d.nome}`.slice(0, 24),
                 description: d.descricao.slice(0, 72),

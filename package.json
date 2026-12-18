@@ -2,7 +2,7 @@
   "name": "agente-ia-whatsapp-eightvision",
   "version": "1.0.0",
   "private": true,
-  "description": "Agente de IA para atendimento da Eightvision no WhatsApp Business (Cloud API + Claude)",
+  "description": "Agente de IA para atendimento no WhatsApp Business (Cloud API + Claude), configurável por cliente",
   "type": "module",
   "main": "dist/index.js",
   "scripts": {
@@ -10,7 +10,8 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test test/*.test.ts"
+    "test": "tsx --test test/*.test.ts",
+    "uso": "node dist/relatorio-uso.js"
   },
   "engines": {
     "node": ">=20"

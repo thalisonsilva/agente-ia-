@@ -1,20 +1,17 @@
 import type { Agente, DadosProtocolo } from "./agent.js";
-import { DEPARTAMENTOS, buscarDepartamento, reconhecerDepartamento, type DepartamentoId } from "./departments.js";
+import type { PerfilEmpresa } from "./cliente.js";
+import { buscarDepartamento, reconhecerDepartamento, type DepartamentoId } from "./departments.js";
 import type { Conversa, Protocolo, Store } from "./store.js";
 import type { MensagemRecebida, WhatsAppSender } from "./whatsapp.js";
 
 export interface OpcoesFluxo {
-  atendentes: Record<DepartamentoId, string | null>;
+  empresa: PerfilEmpresa;
   horasExpiracao: number;
 }
 
 const PALAVRAS_MENU = new Set(["menu", "inicio", "início", "voltar", "recomecar", "recomeçar"]);
 const LIMITE_HISTORICO = 40;
 
-const TEXTO_BOAS_VINDAS = (nome: string | null) =>
-  `Olá${nome ? `, ${nome}` : ""}! 👋 Bem-vindo(a) à *Eightvision*.\n\n` +
-  `Sou a assistente virtual e vou direcionar o seu atendimento. Escolha o departamento:\n\n` +
-  DEPARTAMENTOS.map((d) => `${d.opcao}. ${d.nome}`).join("\n");
 
 /** Orquestra o atendimento: menu de departamentos -> triagem com IA -> protocolo -> atendente humano. */
 export class FluxoAtendimento {
@@ -27,6 +24,17 @@ export class FluxoAtendimento {
     private readonly agente: Agente,
     private readonly opcoes: OpcoesFluxo,
   ) {}
+
+  private get empresa(): PerfilEmpresa {
+    return this.opcoes.empresa;
+  }
+
+  private textoBoasVindas(nome: string | null): string {
+    return (
+      `Olá${nome ? `, ${nome}` : ""}! 👋 ${this.empresa.boasVindas}\n\nEscolha o departamento:\n\n` +
+      this.empresa.departamentos.map((d) => `${d.opcao}. ${d.nome}`).join("\n")
+    );
+  }
 
   /** Processa as mensagens de um mesmo número em ordem, uma por vez. */
   processar(msg: MensagemRecebida): Promise<void> {
@@ -87,7 +95,7 @@ export class FluxoAtendimento {
         atualizadaEm: "",
       };
       this.store.salvarConversa(conversa);
-      await this.whatsapp.enviarMenuDepartamentos(msg.de, TEXTO_BOAS_VINDAS(msg.nome));
+      await this.whatsapp.enviarMenuDepartamentos(msg.de, this.textoBoasVindas(msg.nome));
       return;
     }
 
@@ -105,8 +113,8 @@ export class FluxoAtendimento {
 
   private async tratarEscolha(conversa: Conversa, msg: MensagemRecebida): Promise<void> {
     const escolhido = msg.opcaoId?.startsWith("dep:")
-      ? buscarDepartamento(msg.opcaoId.slice(4))
-      : reconhecerDepartamento(msg.texto);
+      ? buscarDepartamento(this.empresa.departamentos, msg.opcaoId.slice(4))
+      : reconhecerDepartamento(this.empresa.departamentos, msg.texto);
 
     if (!escolhido) {
       if (msg.texto.trim()) this.adicionarHistorico(conversa, "cliente", msg.texto.trim());
@@ -158,7 +166,7 @@ export class FluxoAtendimento {
   }
 
   private async abrirProtocolo(conversa: Conversa, dados: DadosProtocolo): Promise<string> {
-    const numero = this.store.proximoNumeroProtocolo();
+    const numero = this.store.proximoNumeroProtocolo(this.empresa.prefixoProtocolo);
     const protocolo: Protocolo = {
       numero,
       cliente: conversa.cliente,
@@ -178,7 +186,7 @@ export class FluxoAtendimento {
     conversa.etapa = "humano";
     this.store.salvarConversa(conversa);
 
-    const departamento = buscarDepartamento(dados.departamento)!;
+    const departamento = buscarDepartamento(this.empresa.departamentos, dados.departamento)!;
     const prioridade = { baixa: "🟢 baixa", media: "🟡 média", alta: "🔴 alta" }[dados.prioridade];
     await this.avisarAtendente(
       dados.departamento,
@@ -197,7 +205,7 @@ export class FluxoAtendimento {
 
   private async repassarParaAtendente(conversa: Conversa, msg: MensagemRecebida): Promise<void> {
     const conteudo = msg.texto.trim() || `[o cliente enviou um(a) ${msg.tipo}; veja direto no WhatsApp: https://wa.me/${conversa.cliente}]`;
-    const temAtendente = Boolean(this.opcoes.atendentes[conversa.departamento!]);
+    const temAtendente = Boolean(this.empresa.atendentes[conversa.departamento!]);
     this.store.salvarConversa(conversa);
     if (!temAtendente) {
       await this.whatsapp.enviarTexto(
@@ -250,8 +258,8 @@ export class FluxoAtendimento {
           await this.whatsapp.enviarTexto(msg.de, `Escreva a mensagem depois do protocolo. Ex.: /r ${protocolo.numero} Olá!`);
           return;
         }
-        const nomeDep = buscarDepartamento(protocolo.departamento)!.nome;
-        await this.whatsapp.enviarTexto(protocolo.cliente, `*Eightvision — ${nomeDep}:*\n${resposta}`);
+        const nomeDep = buscarDepartamento(this.empresa.departamentos, protocolo.departamento)?.nome ?? protocolo.departamento;
+        await this.whatsapp.enviarTexto(protocolo.cliente, `*${this.empresa.nome} — ${nomeDep}:*\n${resposta}`);
         await this.whatsapp.enviarTexto(msg.de, `✅ Enviado para ${protocolo.nomeCliente} (${protocolo.numero}).`);
         return;
       }
@@ -263,7 +271,7 @@ export class FluxoAtendimento {
       if (conversa?.protocolo === protocolo.numero) this.store.removerConversa(protocolo.cliente);
       await this.whatsapp.enviarTexto(
         protocolo.cliente,
-        `Seu atendimento de protocolo *${protocolo.numero}* foi encerrado. Obrigado por falar com a Eightvision! 💙\n` +
+        `Seu atendimento de protocolo *${protocolo.numero}* foi encerrado. ${this.empresa.encerramento}\n` +
           `Se precisar de algo mais, é só mandar uma mensagem.`,
       );
       await this.whatsapp.enviarTexto(msg.de, `✅ Protocolo ${protocolo.numero} encerrado e cliente avisado.`);
@@ -282,11 +290,11 @@ export class FluxoAtendimento {
   // ---------------------------------------------------------------- apoio
 
   private departamentosDoAtendente(numero: string): DepartamentoId[] {
-    return DEPARTAMENTOS.filter((d) => this.opcoes.atendentes[d.id] === numero).map((d) => d.id);
+    return this.empresa.departamentos.filter((d) => this.empresa.atendentes[d.id] === numero).map((d) => d.id);
   }
 
   private async avisarAtendente(departamento: DepartamentoId, texto: string): Promise<void> {
-    const numero = this.opcoes.atendentes[departamento];
+    const numero = this.empresa.atendentes[departamento];
     if (!numero) {
       console.warn(`[aviso] Nenhum atendente configurado para ${departamento}. Mensagem:\n${texto}`);
       return;

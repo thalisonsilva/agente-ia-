@@ -1,0 +1,36 @@
+{
+  "nome": "Eightvision",
+  "apresentacao": "empresa de tecnologia (site: www.eightvision.com.br)",
+  "prefixoProtocolo": "EV",
+  "regrasExtras": "",
+  "mensagens": {
+    "boasVindas": "Bem-vindo(a) à *{empresa}*.\n\nSou a assistente virtual e vou direcionar o seu atendimento.",
+    "encerramento": "Obrigado por falar com a {empresa}! 💙"
+  },
+  "departamentos": [
+    {
+      "id": "comercial",
+      "nome": "Comercial",
+      "descricao": "Orçamentos, novos projetos e informações sobre serviços",
+      "orientacaoIA": "Entenda o que o cliente quer contratar ou orçar: tipo de projeto ou serviço, objetivo, prazo desejado, se é empresa (nome da empresa) e, se ele quiser dizer, uma faixa de orçamento."
+    },
+    {
+      "id": "financeiro",
+      "nome": "Financeiro",
+      "descricao": "Boletos, notas fiscais, pagamentos e cobranças",
+      "orientacaoIA": "Entenda a demanda financeira: segunda via de boleto, nota fiscal, pagamento, cobrança ou contrato. Peça o nome da empresa ou o CPF/CNPJ do titular e, se houver, o número da fatura ou o mês de referência. Nunca peça senhas nem dados completos de cartão."
+    },
+    {
+      "id": "suporte",
+      "nome": "Suporte Técnico",
+      "descricao": "Problemas, erros e dúvidas técnicas sobre seu sistema ou site",
+      "orientacaoIA": "Entenda o problema técnico: qual sistema, site ou serviço é afetado, o que acontece (mensagem de erro, se houver), desde quando, se impede o trabalho (urgência) e o que o cliente já tentou. Você pode sugerir passos simples e seguros (limpar cache, tentar outro navegador), mas não prometa soluções."
+    },
+    {
+      "id": "atendimento",
+      "nome": "Atendimento Geral",
+      "descricao": "Outros assuntos, dúvidas gerais, sugestões e reclamações",
+      "orientacaoIA": "Entenda o assunto do cliente e colete o necessário para que uma pessoa da equipe possa dar continuidade."
+    }
+  ]
+}
