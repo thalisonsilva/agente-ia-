@@ -1,11 +1,18 @@
 import type { Agente, DadosProtocolo } from "./agent.js";
 import { DEPARTAMENTOS, buscarDepartamento, reconhecerDepartamento, type DepartamentoId } from "./departments.js";
+import { esperar, respostaParaMidia } from "./humanizacao.js";
 import type { Conversa, Protocolo, Store } from "./store.js";
 import type { MensagemRecebida, WhatsAppSender } from "./whatsapp.js";
 
 export interface OpcoesFluxo {
   atendentes: Record<DepartamentoId, string | null>;
   horasExpiracao: number;
+  /**
+   * Quanto tempo esperar por novas mensagens do cliente antes de responder, para
+   * juntar mensagens enviadas em sequência ("oi" / "tudo bem?" / "preciso de ajuda")
+   * numa resposta só. 0 desliga o agrupamento.
+   */
+  janelaAgrupamentoMs?: number;
 }
 
 const PALAVRAS_MENU = new Set(["menu", "inicio", "início", "voltar", "recomecar", "recomeçar"]);
@@ -20,6 +27,8 @@ const TEXTO_BOAS_VINDAS = (nome: string | null) =>
 export class FluxoAtendimento {
   private readonly processadas = new Set<string>();
   private readonly filas = new Map<string, Promise<void>>();
+  /** Mensagens de cada número ainda na fila ou em processamento. */
+  private readonly pendentes = new Map<string, number>();
 
   constructor(
     private readonly store: Store,
@@ -37,10 +46,16 @@ export class FluxoAtendimento {
       this.processadas.delete(this.processadas.values().next().value!);
     }
 
+    this.pendentes.set(msg.de, (this.pendentes.get(msg.de) ?? 0) + 1);
     const anterior = this.filas.get(msg.de) ?? Promise.resolve();
     const atual = anterior
       .then(() => this.tratar(msg))
-      .catch((erro) => console.error(`Erro ao processar mensagem de ${msg.de}:`, erro));
+      .catch((erro) => console.error(`Erro ao processar mensagem de ${msg.de}:`, erro))
+      .finally(() => {
+        const restantes = (this.pendentes.get(msg.de) ?? 1) - 1;
+        if (restantes > 0) this.pendentes.set(msg.de, restantes);
+        else this.pendentes.delete(msg.de);
+      });
     this.filas.set(msg.de, atual);
     void atual.finally(() => {
       if (this.filas.get(msg.de) === atual) this.filas.delete(msg.de);
@@ -121,18 +136,25 @@ export class FluxoAtendimento {
     conversa.departamento = escolhido.id;
     conversa.etapa = "triagem";
     this.adicionarHistorico(conversa, "cliente", `[Escolhi no menu o departamento: ${escolhido.nome}]`);
+    this.indicarDigitando(msg.id);
     await this.responderComIA(conversa);
   }
 
   private async tratarTriagem(conversa: Conversa, msg: MensagemRecebida): Promise<void> {
     if (!msg.texto.trim()) {
-      await this.whatsapp.enviarTexto(
-        msg.de,
-        "No momento consigo ler apenas mensagens de texto. Pode escrever o que você precisa, por favor? 🙏",
-      );
+      const resposta = respostaParaMidia(msg.tipo);
+      if (resposta) await this.whatsapp.enviarTexto(msg.de, resposta);
       return;
     }
     this.adicionarHistorico(conversa, "cliente", msg.texto.trim());
+    this.store.salvarConversa(conversa);
+    this.indicarDigitando(msg.id);
+
+    // Espera um pouco: se o cliente ainda estiver digitando, a próxima mensagem dele
+    // entra na fila e quem responde é ela, já com tudo o que ele mandou no histórico.
+    await esperar(this.opcoes.janelaAgrupamentoMs ?? 0);
+    if ((this.pendentes.get(msg.de) ?? 0) > 1) return;
+
     await this.responderComIA(conversa);
   }
 
@@ -280,6 +302,11 @@ export class FluxoAtendimento {
   }
 
   // ---------------------------------------------------------------- apoio
+
+  /** Mostra "digitando..." para o cliente enquanto a IA pensa (some quando a resposta chega). */
+  private indicarDigitando(messageId: string): void {
+    this.whatsapp.indicarDigitando?.(messageId).catch(() => {});
+  }
 
   private departamentosDoAtendente(numero: string): DepartamentoId[] {
     return DEPARTAMENTOS.filter((d) => this.opcoes.atendentes[d.id] === numero).map((d) => d.id);

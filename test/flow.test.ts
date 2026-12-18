@@ -156,3 +156,48 @@ test("extrairMensagens e assinatura do webhook", () => {
   assert.equal(assinaturaValida(corpo, "sha256=zz", "segredo"), false);
   assert.equal(assinaturaValida(corpo, undefined, "segredo"), false);
 });
+
+test("mensagens em sequência viram uma resposta só, com tudo no histórico", async () => {
+  const store = new Store(null);
+  const wa = new WhatsAppFalso();
+  const vistas: string[][] = [];
+  const agente: Agente = {
+    async responder(conversa) {
+      vistas.push(conversa.historico.map((m) => m.texto));
+      return { resposta: "Beleza, já te ajudo!", protocoloAberto: null };
+    },
+  };
+  const fluxo = new FluxoAtendimento(store, wa, agente, {
+    atendentes: { comercial: null, financeiro: null, suporte: null, atendimento: null },
+    horasExpiracao: 24,
+    janelaAgrupamentoMs: 30,
+  });
+
+  await fluxo.processar(msg(CLIENTE, "oi"));
+  await fluxo.processar(msg(CLIENTE, "2"));
+  assert.equal(vistas.length, 1); // resposta ao escolher o departamento
+
+  await Promise.all([
+    fluxo.processar(msg(CLIENTE, "oi")),
+    fluxo.processar(msg(CLIENTE, "tudo bem?")),
+    fluxo.processar(msg(CLIENTE, "preciso da 2 via do boleto")),
+  ]);
+
+  assert.equal(vistas.length, 2);
+  assert.deepEqual(vistas[1].slice(-3), ["oi", "tudo bem?", "preciso da 2 via do boleto"]);
+  const respostas = wa.enviadas.filter((e) => e.para === CLIENTE && e.texto === "Beleza, já te ajudo!");
+  assert.equal(respostas.length, 2);
+});
+
+test("áudio durante a triagem recebe resposta natural sem chamar a IA; reação é ignorada", async () => {
+  const { wa, fluxo } = criarFluxo();
+  await fluxo.processar(msg(CLIENTE, "Oi"));
+  await fluxo.processar(msg(CLIENTE, "3"));
+  const antes = wa.enviadas.length;
+
+  await fluxo.processar({ ...msg(CLIENTE, ""), tipo: "audio" });
+  assert.match(wa.ultimaPara(CLIENTE)!.texto, /não consigo ouvir áudios/);
+
+  await fluxo.processar({ ...msg(CLIENTE, ""), tipo: "reaction" });
+  assert.equal(wa.enviadas.length, antes + 1);
+});

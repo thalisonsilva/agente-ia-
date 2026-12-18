@@ -12,6 +12,7 @@ const agente = new AgenteClaude(config.claude.modelo, config.claude.esforco);
 const fluxo = new FluxoAtendimento(store, whatsapp, agente, {
   atendentes: config.atendentes,
   horasExpiracao: config.horasExpiracao,
+  janelaAgrupamentoMs: config.janelaAgrupamentoMs,
 });
 
 const app = express();
