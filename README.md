@@ -42,6 +42,8 @@ Enquanto o protocolo estiver aberto, as mensagens do cliente são repassadas ao 
 | `empresa.md` | **Dados da empresa que a IA usa nas respostas — preencha!** |
 | `docs/CONFIGURAR-META.md` | Passo a passo para criar o app na Meta e pegar as credenciais |
 | `docs/DEPLOY-RAILWAY.md` | Passo a passo para colocar o agente na nuvem (Railway) |
+| `docs/DEPLOY-SERVIDOR-CASEIRO.md` | Passo a passo para rodar num PC próprio (Ubuntu + Docker + Cloudflare Tunnel) |
+| `docker-compose.yml`, `scripts/backup.sh` | Configuração e backup para o servidor próprio |
 | `Dockerfile`, `railway.json` | Configuração usada pela Railway para montar e rodar o agente |
 
 ## Rodar no computador
@@ -68,6 +70,8 @@ Use a URL gerada + `/webhook` no painel da Meta (passo 5 do guia).
 
 O projeto já vem pronto para a **Railway** (`Dockerfile` + `railway.json`).
 Siga o passo a passo em **[docs/DEPLOY-RAILWAY.md](docs/DEPLOY-RAILWAY.md)**.
+
+Prefere rodar num computador seu (um PC velho como servidor, sem mensalidade)? Veja **[docs/DEPLOY-SERVIDOR-CASEIRO.md](docs/DEPLOY-SERVIDOR-CASEIRO.md)**.
 
 Ordem recomendada:
 1. `docs/CONFIGURAR-META.md`, passos 1 a 4 (credenciais da Meta)
