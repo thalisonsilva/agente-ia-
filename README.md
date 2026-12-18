@@ -36,10 +36,15 @@ Enquanto o protocolo estiver aberto, as mensagens do cliente são repassadas ao 
 | `src/index.ts` | Servidor web e rotas do webhook (`GET/POST /webhook`) |
 | `src/flow.ts` | Fluxo do atendimento: menu, triagem, protocolo, repasse ao atendente |
 | `src/agent.ts` | Integração com o Claude e o *prompt* do agente |
-| `src/departments.ts` | Departamentos e o que a IA deve perguntar em cada um |
+| `src/departments.ts` | Busca e reconhecimento dos departamentos no menu |
+| `src/cliente.ts` | Lê e valida o `cliente.json` (empresa, departamentos, atendentes, mensagens) |
+| `src/uso.ts`, `src/relatorio-uso.ts` | Registro do consumo da IA e relatório mensal (`npm run uso`) |
 | `src/whatsapp.ts` | Envio de mensagens e leitura dos webhooks da Cloud API |
 | `src/store.ts` | Conversas e protocolos (arquivo JSON em `data/`) |
+| `cliente.json` | **Nome da empresa, departamentos, prefixo do protocolo e mensagens** |
 | `empresa.md` | **Dados da empresa que a IA usa nas respostas — preencha!** |
+| `clientes/` | Configuração de outros clientes, uma pasta por cliente (`clientes/exemplo/` é o modelo) |
+| `docs/NOVO-CLIENTE.md` | Passo a passo para colocar o agente para um novo cliente |
 | `docs/CONFIGURAR-META.md` | Passo a passo para criar o app na Meta e pegar as credenciais |
 | `docs/DEPLOY-RAILWAY.md` | Passo a passo para colocar o agente na nuvem (Railway) |
 | `Dockerfile`, `railway.json` | Configuração usada pela Railway para montar e rodar o agente |
@@ -79,12 +84,12 @@ Os protocolos ficam em `data/banco.json`. Na Railway, esse arquivo vai para um V
 ## Personalizar
 
 - **Informações da empresa:** edite `empresa.md`.
-- **Departamentos e perguntas da triagem:** edite `src/departments.ts`.
-- **Tom de voz e regras da IA:** edite `montarPromptFixo` em `src/agent.ts`.
+- **Nome, departamentos, perguntas da triagem, prefixo do protocolo e mensagens:** edite `cliente.json`.
+- **Regras extras de tom de voz:** campo `regrasExtras` do `cliente.json`. As regras gerais ficam em `montarPromptFixo` (`src/agent.ts`).
+- **Outro cliente:** crie uma pasta em `clientes/` e aponte `ARQUIVO_CLIENTE` e `ARQUIVO_EMPRESA` para ela. Veja [docs/NOVO-CLIENTE.md](docs/NOVO-CLIENTE.md).
 - **Modelo do Claude:** `CLAUDE_MODELO` no `.env` (padrão `claude-opus-5-5`, com esforço `low` para respostas rápidas).
 
 ## Custos
 
-- **Meta:** respostas a clientes dentro de 24h da última mensagem deles são gratuitas; mensagens de template (como o aviso aos atendentes) são cobradas. Confira a tabela atual da Metas.
-  
-- **Anthropic:** cobrança por tokens. O *prompt* fixo usa cache, o que deixa as mensagens seguintes mais baratas.
+- **Meta:** desde 1º de outubro de 2026 a Meta cobra também as mensagens enviadas dentro da janela de 24h (no Brasil, cerca de US$ 0,0068 por mensagem de serviço ou utilidade). Confira a tabela atual da Meta.
+- **Anthropic:** cobrança por tokens. O *prompt* fixo usa cache, o que deixa as mensagens seguintes mais baratas. O consumo de cada chamada fica em `data/uso.jsonl`; rode `npm run uso` (depois do `npm run build`) para ver o total do mês com o custo estimado.

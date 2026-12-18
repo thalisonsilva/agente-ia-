@@ -3,14 +3,21 @@ import { AgenteClaude } from "./agent.js";
 import { carregarConfig } from "./config.js";
 import { FluxoAtendimento } from "./flow.js";
 import { Store } from "./store.js";
+import { ArquivoUso } from "./uso.js";
 import { WhatsAppCloudApi, assinaturaValida, extrairMensagens } from "./whatsapp.js";
 
 const config = carregarConfig();
 const store = new Store(config.arquivoDados);
-const whatsapp = new WhatsAppCloudApi(config.whatsapp);
-const agente = new AgenteClaude(config.claude.modelo, config.claude.esforco);
+const whatsapp = new WhatsAppCloudApi(config.whatsapp, config.empresa);
+const agente = new AgenteClaude(
+  config.claude.modelo,
+  config.claude.esforco,
+  config.empresa,
+  config.arquivoEmpresa,
+  new ArquivoUso(config.arquivoUso),
+);
 const fluxo = new FluxoAtendimento(store, whatsapp, agente, {
-  atendentes: config.atendentes,
+  empresa: config.empresa,
   horasExpiracao: config.horasExpiracao,
 });
 
@@ -26,7 +33,7 @@ app.use(
 );
 
 app.get("/", (_req, res) => {
-  res.send("Agente de atendimento Eightvision no ar ✅");
+  res.send(`Agente de atendimento ${config.empresa.nome} no ar ✅`);
 });
 
 // Verificação do webhook (feita uma vez, quando você cadastra a URL no painel da Meta).
@@ -62,10 +69,10 @@ app.post("/webhook", (req, res) => {
 });
 
 app.listen(config.porta, () => {
-  console.log(`Servidor rodando na porta ${config.porta}. Webhook: /webhook`);
+  console.log(`Agente de ${config.empresa.nome} rodando na porta ${config.porta}. Webhook: /webhook`);
   if (!config.whatsapp.appSecret) {
     console.warn("WHATSAPP_APP_SECRET não definido: a assinatura dos webhooks não está sendo conferida.");
   }
-  const semAtendente = Object.entries(config.atendentes).filter(([, n]) => !n).map(([d]) => d);
+  const semAtendente = Object.entries(config.empresa.atendentes).filter(([, n]) => !n).map(([d]) => d);
   if (semAtendente.length) console.warn(`Departamentos sem atendente configurado: ${semAtendente.join(", ")}`);
 });

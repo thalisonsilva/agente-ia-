@@ -1,5 +1,7 @@
 import "dotenv/config";
-import { DEPARTAMENTOS, type DepartamentoId } from "./departments.js";
+import { carregarPerfil, normalizarNumero, type PerfilEmpresa } from "./cliente.js";
+
+export { normalizarNumero };
 
 function obrigatoria(nome: string): string {
   const valor = process.env[nome];
@@ -11,11 +13,6 @@ function obrigatoria(nome: string): string {
 
 function opcional(nome: string, padrao: string): string {
   return process.env[nome] || padrao;
-}
-
-/** Remove tudo que não for dígito: "+55 (11) 99999-0000" -> "5511999990000". */
-export function normalizarNumero(numero: string): string {
-  return numero.replace(/\D/g, "");
 }
 
 export interface Config {
@@ -34,20 +31,18 @@ export interface Config {
     modelo: string;
     esforco: "low" | "medium" | "high" | "xhigh" | "max";
   };
-  /** Número de WhatsApp do atendente responsável por cada departamento. */
-  atendentes: Record<DepartamentoId, string | null>;
+  /** Empresa atendida: nome, departamentos, atendentes e mensagens (cliente.json). */
+  empresa: PerfilEmpresa;
+  /** Arquivo com as informações da empresa que a IA usa nas respostas. */
+  arquivoEmpresa: string;
+  /** Arquivo onde o consumo de tokens da IA é registrado (uma linha por chamada). */
+  arquivoUso: string;
   /** Horas sem mensagens até a conversa voltar ao menu inicial. */
   horasExpiracao: number;
   arquivoDados: string;
 }
 
 export function carregarConfig(): Config {
-  const atendentes = {} as Record<DepartamentoId, string | null>;
-  for (const d of DEPARTAMENTOS) {
-    const valor = process.env[`ATENDENTE_${d.id.toUpperCase()}`];
-    atendentes[d.id] = valor ? normalizarNumero(valor) : null;
-  }
-
   const esforco = opcional("CLAUDE_ESFORCO", "low");
   if (!["low", "medium", "high", "xhigh", "max"].includes(esforco)) {
     throw new Error(`CLAUDE_ESFORCO inválido: ${esforco}`);
@@ -68,7 +63,9 @@ export function carregarConfig(): Config {
       modelo: opcional("CLAUDE_MODELO", "claude-opus-5-5"),
       esforco: esforco as Config["claude"]["esforco"],
     },
-    atendentes,
+    empresa: carregarPerfil(opcional("ARQUIVO_CLIENTE", "./cliente.json")),
+    arquivoEmpresa: opcional("ARQUIVO_EMPRESA", "./empresa.md"),
+    arquivoUso: opcional("ARQUIVO_USO", "./data/uso.jsonl"),
     horasExpiracao: Number(opcional("HORAS_EXPIRACAO_CONVERSA", "24")),
     arquivoDados: opcional("ARQUIVO_DADOS", "./data/banco.json"),
   };

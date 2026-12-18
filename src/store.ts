@@ -83,13 +83,13 @@ export class Store {
     this.salvar();
   }
 
-  /** Gera um protocolo no formato EV-AAAAMMDD-0001 (sequencial por dia). */
-  proximoNumeroProtocolo(agora = new Date()): string {
+  /** Gera um protocolo no formato PREFIXO-AAAAMMDD-0001 (sequencial por dia). */
+  proximoNumeroProtocolo(prefixo: string, agora = new Date()): string {
     const dia = agora.toISOString().slice(0, 10).replace(/-/g, "");
     const seq = (this.dados.contadores[dia] ?? 0) + 1;
     this.dados.contadores[dia] = seq;
     this.salvar();
-    return `EV-${dia}-${String(seq).padStart(4, "0")}`;
+    return `${prefixo}-${dia}-${String(seq).padStart(4, "0")}`;
   }
 
   salvarProtocolo(protocolo: Protocolo): void {
