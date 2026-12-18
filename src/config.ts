@@ -38,6 +38,8 @@ export interface Config {
   atendentes: Record<DepartamentoId, string | null>;
   /** Horas sem mensagens até a conversa voltar ao menu inicial. */
   horasExpiracao: number;
+  /** Milissegundos esperando novas mensagens do cliente antes de responder (agrupa mensagens em sequência). */
+  janelaAgrupamentoMs: number;
   arquivoDados: string;
 }
 
@@ -70,6 +72,7 @@ export function carregarConfig(): Config {
     },
     atendentes,
     horasExpiracao: Number(opcional("HORAS_EXPIRACAO_CONVERSA", "24")),
+    janelaAgrupamentoMs: Math.round(Number(opcional("SEGUNDOS_AGRUPAR_MENSAGENS", "4")) * 1000),
     arquivoDados: opcional("ARQUIVO_DADOS", "./data/banco.json"),
   };
 }

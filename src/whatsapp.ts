@@ -8,6 +8,8 @@ export interface WhatsAppSender {
   /** Aviso para atendente: usa template (se configurado) ou texto comum. */
   enviarAviso(para: string, texto: string): Promise<void>;
   marcarComoLida(messageId: string): Promise<void>;
+  /** Marca como lida e mostra "digitando..." ao cliente (até 25 s ou até a resposta chegar). */
+  indicarDigitando?(messageId: string): Promise<void>;
 }
 
 export interface MensagemRecebida {
@@ -108,6 +110,10 @@ export class WhatsAppCloudApi implements WhatsAppSender {
 
   async marcarComoLida(messageId: string): Promise<void> {
     await this.enviar({ status: "read", message_id: messageId });
+  }
+
+  async indicarDigitando(messageId: string): Promise<void> {
+    await this.enviar({ status: "read", message_id: messageId, typing_indicator: { type: "text" } });
   }
 }
 

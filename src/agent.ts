@@ -2,6 +2,7 @@ import fs from "node:fs";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { DEPARTAMENTOS, buscarDepartamento, type DepartamentoId } from "./departments.js";
+import { DIRETRIZES_CONVERSA, agruparHistorico, contextoTemporal } from "./humanizacao.js";
 import type { Conversa } from "./store.js";
 
 /** Dados que a IA coleta para abrir o protocolo. */
@@ -75,7 +76,10 @@ Seu trabalho em cada conversa:
 Se o cliente pedir para falar com um humano, peça só o nome (se ainda não tiver) e abra o protocolo.
 Responda dúvidas simples sobre a empresa usando apenas as informações abaixo. Não invente preços, prazos, políticas ou serviços que não estejam aqui; nesses casos, diga que a equipe vai confirmar e abra o protocolo.
 
-Estilo: português do Brasil, cordial e direto, mensagens curtas próprias de WhatsApp (no máximo 3 parágrafos curtos). Use *negrito* do WhatsApp com moderação e não use títulos Markdown (#) nem tabelas. No máximo um emoji por mensagem.
+Estilo: português do Brasil, natural e acolhedor, mensagens curtas próprias de WhatsApp (no máximo 3 parágrafos curtos). Use *negrito* do WhatsApp com moderação e não use títulos Markdown (#), listas longas nem tabelas. No máximo um emoji por mensagem, e só se combinar com o tom do cliente.
+
+${DIRETRIZES_CONVERSA}
+
 Segurança: nunca peça senhas, códigos de verificação ou dados completos de cartão. Se o cliente enviar algo assim, oriente-o a não compartilhar.
 
 Departamentos e o que coletar em cada um:
@@ -107,9 +111,10 @@ export class AgenteClaude implements Agente {
     const contexto =
       `Departamento escolhido pelo cliente: ${departamento.nome} (${departamento.id}).\n` +
       `Nome no perfil do WhatsApp: ${conversa.nome ?? "não informado"} (confirme o nome antes de abrir o protocolo, se não tiver certeza).\n` +
-      `Telefone do cliente: ${conversa.cliente}.`;
+      `Telefone do cliente: ${conversa.cliente}.\n` +
+      contextoTemporal();
 
-    const mensagens: Anthropic.Beta.BetaMessageParam[] = conversa.historico.map((m) => ({
+    const mensagens: Anthropic.Beta.BetaMessageParam[] = agruparHistorico(conversa.historico).map((m) => ({
       role: m.papel === "cliente" ? "user" : "assistant",
       content: m.texto,
     }));
@@ -135,7 +140,7 @@ export class AgenteClaude implements Agente {
 
       if (resposta.stop_reason === "refusal") {
         return {
-          resposta: "Desculpe, não consigo ajudar com isso por aqui. Se quiser, digite *menu* para recomeçar.",
+          resposta: "Com isso eu não consigo te ajudar por aqui. Se quiser recomeçar, é só mandar *menu*.",
           protocoloAberto,
         };
       }
@@ -165,7 +170,7 @@ export class AgenteClaude implements Agente {
     return {
       resposta: protocoloAberto
         ? `Seu protocolo é *${protocoloAberto}*. Nossa equipe vai continuar o atendimento por aqui.`
-        : "Desculpe, tive um problema para concluir. Pode repetir, por favor?",
+        : "Opa, me enrolei aqui do meu lado. Consegue me mandar de novo, por favor?",
       protocoloAberto,
     };
   }
